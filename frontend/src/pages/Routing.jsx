@@ -4,7 +4,6 @@ import { useLocation } from "../hooks/useLocation";
 import { useAuth } from "../context/AuthContext";
 import MapWidget from "../components/MapWidget";
 import { API_BASE_URL } from "../apiConfig";
-import { useAuth } from "../context/AuthContext";
 import L from "leaflet";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
@@ -34,6 +33,37 @@ async function searchPlaces(query) {
 }
 
 // ─────────────────────────────────────────────────────────────────
+
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null, errorInfo: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true };
+  }
+  componentDidCatch(error, errorInfo) {
+    this.setState({ error, errorInfo });
+    console.error("ErrorBoundary caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: "20px", color: "red", background: "#fee" }}>
+          <h2>Something went wrong in Routing.jsx.</h2>
+          <details style={{ whiteSpace: "pre-wrap" }}>
+            {this.state.error && this.state.error.toString()}
+            <br />
+            {this.state.errorInfo && this.state.errorInfo.componentStack}
+          </details>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const Routing = () => {
   const { location } = useLocation();
   const { idToken, user } = useAuth();
@@ -53,7 +83,8 @@ const Routing = () => {
   const [mapFullscreen, setMapFullscreen] = useState(false);
   const isNavigating = false; // Kept as constant for MapWidget compat
   const [userPos, setUserPos] = useState(null);
-  const travelMode = "driving";
+  const [travelMode, setTravelMode] = useState("driving");
+  const [verificationDismissed, setVerificationDismissed] = useState(false);
   const hasCalculated = useRef(false);
 
   // Close on Escape key

@@ -77,7 +77,7 @@ const AQIRing = ({ aqi, category }) => {
 
 const Dashboard = () => {
   const { location } = useLocation();
-  
+
   const [data, setData] = useState(null);
   const [ecoDrives, setEcoDrives] = useState([]);
 
@@ -92,12 +92,14 @@ const Dashboard = () => {
         `${API_BASE_URL}/api/forecast/current?lat=${location.lat}&lon=${location.lon}&city=${location.city}`,
       );
       setData(res.data.data);
-      
+
       try {
-        const driveRes = await axios.get(`${API_BASE_URL}/api/events?status=upcoming`);
+        const driveRes = await axios.get(
+          `${API_BASE_URL}/api/events?status=upcoming`,
+        );
         setEcoDrives(driveRes.data.events || []);
       } catch (e) {
-        console.error('Failed to load eco drives');
+        console.error("Failed to load eco drives");
       }
     } catch (err) {
       console.error(err);
@@ -298,17 +300,62 @@ const Dashboard = () => {
       </div>
 
       {ecoDrives.length > 0 && (
-        <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', marginBottom: 20, background: 'linear-gradient(90deg, rgba(34,197,94,0.1), rgba(16,185,129,0.05))', border: '1px solid rgba(34,197,94,0.3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-             <div style={{ background: '#10b981', color: '#fff', width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>🌿</div>
-             <div>
-                <h3 style={{ margin: 0, fontSize: 16 }}>Environmental Drives</h3>
-                <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 14 }}>{ecoDrives.length} upcoming activities</p>
-             </div>
+        <div
+          className="card"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "16px 20px",
+            marginBottom: 20,
+            background:
+              "linear-gradient(90deg, rgba(34,197,94,0.1), rgba(16,185,129,0.05))",
+            border: "1px solid rgba(34,197,94,0.3)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div
+              style={{
+                background: "#10b981",
+                color: "#fff",
+                width: 40,
+                height: 40,
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 20,
+              }}
+            >
+              🌿
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16 }}>Environmental Drives</h3>
+              <p
+                style={{
+                  margin: 0,
+                  color: "var(--text-secondary)",
+                  fontSize: 14,
+                }}
+              >
+                {ecoDrives.length} upcoming activities
+              </p>
+            </div>
           </div>
-          <button className="btn btn-primary" onClick={() => window.location.href='/dashboard/eco-drives'} style={{ padding: '8px 16px', whiteSpace: 'nowrap', width: 'fit-content', flexShrink: 0 }}>
-             View Drives →
-          </button>
+          <button
+  className="btn-primary"
+  onClick={() => (window.location.href = "/dashboard/eco-drives")}
+  style={{
+    flex: "0 0 auto",      // don't grow or shrink
+    width: "auto",
+    padding: "10px 22px",
+    whiteSpace: "nowrap",
+    borderRadius: "10px",
+    fontSize: "0.85rem",
+  }}
+>
+  View Drives →
+</button>
         </div>
       )}
 
@@ -373,7 +420,9 @@ const Dashboard = () => {
           </div>
 
           {/* Map View Mode Switcher */}
-          <div style={{ display: "flex", gap: "6px", width: "100%", marginTop: 8 }}>
+          <div
+            style={{ display: "flex", gap: "6px", width: "100%", marginTop: 8 }}
+          >
             <button
               type="button"
               className={!heatmapMode ? "btn-primary" : "btn-ghost"}
@@ -389,7 +438,12 @@ const Dashboard = () => {
                 borderRadius: "8px",
               }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill={!heatmapMode ? "#fff" : "#34A853"}>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill={!heatmapMode ? "#fff" : "#34A853"}
+              >
                 <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5z" />
               </svg>
               Pin View
@@ -416,10 +470,25 @@ const Dashboard = () => {
 
         {/* Right: Colony map */}
         <div className="card">
-          <div className="map-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span className="map-card-title">{heatmapMode ? "Atmospheric Heatmap" : "Zone Monitoring Pins"}</span>
+          <div
+            className="map-card-header"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <span className="map-card-title">
+              {heatmapMode ? "Atmospheric Heatmap" : "Zone Monitoring Pins"}
+            </span>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span className="map-card-badge" style={{ background: heatmapMode ? "#ff4f6b" : "var(--accent-primary)", color: "#fff" }}>
+              <span
+                className="map-card-badge"
+                style={{
+                  background: heatmapMode ? "#ff4f6b" : "var(--accent-primary)",
+                  color: "#fff",
+                }}
+              >
                 {heatmapMode ? "🔥 HEATMAP ACTIVE" : "📍 LIVE PINS"}
               </span>
             </div>
