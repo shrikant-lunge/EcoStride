@@ -1,0 +1,45 @@
+.green-impact-page { display: flex; flex-direction: column; gap: 18px; }
+.green-impact-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.green-impact-header h1 { margin: 3px 0 7px; font-size: clamp(1.5rem, 3vw, 2rem); }
+.green-impact-kicker { color: var(--accent); font: 500 0.68rem var(--font-mono); letter-spacing: 0.12em; margin: 0; }
+.green-impact-description { max-width: 720px; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
+.green-impact-refresh { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border-subtle); border-radius: 8px; padding: 9px 12px; color: var(--text-primary); background: var(--bg-tertiary); cursor: pointer; }
+.green-impact-refresh:disabled { cursor: wait; opacity: 0.65; }
+.green-impact-spin { animation: green-impact-spin 1s linear infinite; }
+.green-impact-banner { display: flex; align-items: center; gap: 8px; padding: 11px 13px; border-radius: 9px; font-size: 0.82rem; }
+.green-impact-banner.warning { color: var(--aqi-moderate); background: rgba(245, 197, 66, 0.1); border: 1px solid rgba(245, 197, 66, 0.25); }
+.green-impact-filters { display: flex; gap: 14px; padding: 14px; }
+.green-impact-filters label { display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: 0.75rem; }
+.green-impact-filters select { min-width: 210px; padding: 8px 10px; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border-subtle); border-radius: 7px; }
+.green-impact-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 180px; padding: 28px; text-align: center; }
+.green-impact-state p { max-width: 520px; color: var(--text-secondary); line-height: 1.5; }
+.green-impact-state.error { color: var(--aqi-unhealthy); }
+.green-impact-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 0.8fr); gap: 18px; }
+.green-impact-map { min-height: 420px; overflow: hidden; padding: 0; }
+.green-impact-list { display: flex; flex-direction: column; gap: 10px; max-height: 520px; overflow-y: auto; }
+.green-impact-corridor { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; padding: 14px; color: var(--text-primary); text-align: left; cursor: pointer; }
+.green-impact-corridor:hover, .green-impact-corridor.selected { border-color: var(--accent); }
+.green-impact-corridor span { color: var(--text-secondary); font-size: 0.78rem; }
+.green-impact-corridor-status { color: var(--accent) !important; font: 500 0.64rem var(--font-mono); text-transform: uppercase; }
+.green-impact-details { position: relative; padding: 18px; }
+.green-impact-close { position: absolute; top: 12px; right: 12px; border: 0; color: var(--text-secondary); background: transparent; cursor: pointer; }
+.green-impact-details h2 { margin: 5px 0 15px; }
+.green-impact-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.green-impact-detail-grid span { display: flex; flex-direction: column; gap: 4px; color: var(--text-secondary); font-size: 0.72rem; }
+.green-impact-detail-grid strong { color: var(--text-primary); font-size: 0.84rem; overflow-wrap: anywhere; }
+.green-impact-note { margin-top: 15px; color: var(--text-muted); font-size: 0.76rem; }
+.green-impact-guidance { margin-top: 18px; padding: 14px; border: 1px solid rgba(0, 229, 160, 0.25); border-radius: 9px; background: rgba(0, 229, 160, 0.05); }
+.green-impact-guidance-text { white-space: pre-wrap; color: var(--text-primary); line-height: 1.55; }
+.green-impact-guidance small { color: var(--text-muted); line-height: 1.45; }
+@keyframes green-impact-spin { to { transform: rotate(360deg); } }
+@media (max-width: 800px) {
+  .green-impact-header { flex-direction: column; }
+  .green-impact-grid { grid-template-columns: 1fr; }
+  .green-impact-list { max-height: none; }
+  .green-impact-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .green-impact-filters { flex-direction: column; }
+  .green-impact-filters select { min-width: 0; width: 100%; }
+  .green-impact-map { min-height: 340px; }
+}

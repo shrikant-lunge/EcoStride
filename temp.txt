@@ -1,0 +1,11 @@
+
+rsync -avz --progress \
+  --exclude='venv/' \
+  --exclude='.venv/' \
+  --exclude='__pycache__/' \
+  --exclude='*.pyc' \
+  --exclude='.git/' \
+  --exclude='.DS_Store' \
+  -e "ssh -i ~/Downloads/ecostride-key.pem" \
+  backend/ \
+  ubuntu@65.2.231.0:~/EcoStride/backend/

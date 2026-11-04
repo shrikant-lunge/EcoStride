@@ -2,6 +2,8 @@ from flask import Flask, jsonify, request, render_template, send_file
 from flask_cors import CORS
 import sys
 import os
+import math
+from datetime import datetime, timezone
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -66,6 +68,11 @@ from backend.auth import (
     get_user_data, create_user, update_user_profile, get_user_by_email
 )
 from backend.background_tasks import start_background_tasks
+from backend.services.green_impact_observations import capture_observation_async
+from backend.services.green_impact_aggregation import SEGMENTS_PATH
+
+PLANTATION_PLANS_PATH = "greenImpact/plantationPlans"
+REVIEWER_ROLES = {"admin", "reviewer", "superadmin"}
 
 
 def get_authenticated_user():
@@ -74,6 +81,23 @@ def get_authenticated_user():
     if not header.startswith("Bearer "):
         return None
     return verify_google_token(header[7:].strip())
+
+
+def get_reviewer_identity():
+    """Return verified Firebase claims when the token has an approved reviewer role."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    try:
+        from firebase_admin import auth as fb_auth
+
+        claims = fb_auth.verify_id_token(header[7:].strip())
+        role = claims.get("role")
+        if claims.get("admin") is True or role in REVIEWER_ROLES:
+            return claims
+    except Exception as error:
+        print(f"Reviewer token verification failed: {type(error).__name__}")
+    return None
 
 # Initialize Firebase
 try:
@@ -255,6 +279,7 @@ def calculate_route():
         
     try:
         routes = router.find_routes(start_name, end_name, city, lat, lon, mode, start_coords, end_coords)
+        capture_observation_async(routes)
         try:
             from backend.services.community_issues import CommunityIssueService
             routes = CommunityIssueService().enrich_routes(routes)
@@ -285,6 +310,184 @@ def calculate_route():
         import traceback
         traceback.print_exc()
         return jsonify({"status": "error", "message": f"Routing calculation failed: {str(e)}"}), 500
+
+
+@app.route('/api/green-impact/corridors', methods=['GET'])
+def get_green_impact_corridors():
+    """Return stored aggregated Green Impact corridor records."""
+    try:
+        from firebase_admin import db as rtdb
+
+        data = rtdb.reference(SEGMENTS_PATH).get() or {}
+        if not isinstance(data, dict):
+            return jsonify({"status": "error", "message": "Invalid corridor data"}), 500
+
+        corridors = [record for record in data.values() if isinstance(record, dict)]
+        city_lat = request.args.get("lat", type=float)
+        city_lon = request.args.get("lon", type=float)
+        radius_meters = request.args.get(
+            "radiusMeters",
+            type=float,
+        )
+        if city_lat is not None and city_lon is not None:
+            radius_meters = radius_meters or float(os.getenv("GREEN_IMPACT_CITY_RADIUS_METERS", "15000"))
+            if radius_meters <= 0 or radius_meters > 100000:
+                return jsonify({"status": "error", "message": "radiusMeters must be between 1 and 100000"}), 400
+
+            def inside_city(record):
+                coordinates = (record.get("geometry") or {}).get("coordinates", [])
+                if not isinstance(coordinates, list) or not coordinates:
+                    return False
+                return all(
+                    _distance_meters(city_lat, city_lon, coordinate[1], coordinate[0]) <= radius_meters
+                    for coordinate in coordinates
+                    if isinstance(coordinate, list) and len(coordinate) >= 2
+                ) and all(
+                    isinstance(coordinate, list) and len(coordinate) >= 2
+                    for coordinate in coordinates
+                )
+
+            corridors = [record for record in corridors if inside_city(record)]
+        corridors.sort(key=lambda record: record.get("updatedAt") or 0, reverse=True)
+        last_updated = max(
+            (record.get("updatedAt") for record in corridors if isinstance(record.get("updatedAt"), (int, float))),
+            default=None,
+        )
+        stale_after_seconds = int(os.getenv("GREEN_IMPACT_STALE_AFTER_SECONDS", "86400"))
+        stale = (
+            last_updated is not None
+            and (datetime.now(timezone.utc).timestamp() * 1000 - last_updated) > stale_after_seconds * 1000
+        )
+        return jsonify({
+            "status": "success",
+            "corridors": corridors,
+            "lastUpdatedAt": last_updated,
+            "stale": stale,
+            "scope": {
+                "latitude": city_lat,
+                "longitude": city_lon,
+                "radiusMeters": radius_meters if city_lat is not None and city_lon is not None else None,
+            },
+        }), 200
+    except Exception as error:
+        print(f"Green Impact corridor read failed: {type(error).__name__}")
+        return jsonify({"status": "error", "message": "Green Impact data is unavailable"}), 503
+
+
+def _distance_meters(first_lat, first_lon, second_lat, second_lon):
+    earth_radius = 6371000
+    lat_delta = math.radians(second_lat - first_lat)
+    lon_delta = math.radians(second_lon - first_lon)
+    first_lat_rad = math.radians(first_lat)
+    second_lat_rad = math.radians(second_lat)
+    haversine = (
+        math.sin(lat_delta / 2) ** 2
+        + math.cos(first_lat_rad) * math.cos(second_lat_rad) * math.sin(lon_delta / 2) ** 2
+    )
+    return 2 * earth_radius * math.asin(math.sqrt(haversine))
+
+
+@app.route('/api/green-impact/plantation-guidance', methods=['POST'])
+def plantation_guidance():
+    """Generate preliminary AI guidance for a selected modelled corridor."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "A JSON object is required"}), 400
+
+    corridor = data.get("corridor")
+    city = str(data.get("city") or "").strip()
+    if not isinstance(corridor, dict) or not city:
+        return jsonify({"status": "error", "message": "city and corridor are required"}), 400
+
+    question = (
+        f"For the selected modelled exposure corridor in {city}, provide preliminary planting guidance. "
+        "Suggest suitable plant or tree categories only as candidates, and explain the air-quality or "
+        "barrier rationale in practical terms. Do not infer soil, water availability, permissions, "
+        "underground utilities, road safety, species survival, or quantified pollution reduction from "
+        "the exposure score. State that local forestry, horticulture, and municipal experts must review "
+        "the recommendation before planting. Clearly label this as modelled, preliminary guidance."
+    )
+    context = {
+        "city": city,
+        "corridor_id": corridor.get("segmentId"),
+        "mean_modelled_exposure_score": corridor.get("meanExposureScore"),
+        "observation_count": corridor.get("observationCount"),
+        "evidence_status": corridor.get("evidenceStatus"),
+        "source_type": corridor.get("sourceType"),
+        "first_observed_at": corridor.get("firstObservedAt"),
+        "last_observed_at": corridor.get("lastObservedAt"),
+    }
+    try:
+        answer = advisor.answer_gemini_question(question, context)
+        return jsonify({
+            "status": "success",
+            "guidance": answer,
+            "label": "PRELIMINARY AI GUIDANCE — MODELLED EXPOSURE, NOT A PLANTING OR POLLUTION-REDUCTION GUARANTEE",
+        }), 200
+    except Exception as error:
+        print(f"Plantation guidance failed: {type(error).__name__}")
+        return jsonify({"status": "error", "message": "AI guidance is unavailable"}), 503
+
+
+@app.route('/api/green-impact/plantation-plans', methods=['GET', 'POST'])
+def plantation_plans():
+    """Read or create reviewer-authored preliminary plantation plans."""
+    identity = get_reviewer_identity()
+    if identity is None:
+        return jsonify({"status": "error", "message": "Reviewer authorization required"}), 403
+
+    try:
+        from firebase_admin import db as rtdb
+
+        plans_ref = rtdb.reference(PLANTATION_PLANS_PATH)
+        if request.method == 'GET':
+            data = plans_ref.get() or {}
+            plans = [plan for plan in data.values() if isinstance(plan, dict)]
+            plans.sort(key=lambda plan: plan.get("createdAt", 0), reverse=True)
+            return jsonify({"status": "success", "plans": plans}), 200
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"status": "error", "message": "A JSON object is required"}), 400
+
+        species = payload.get("species")
+        plan_status = payload.get("planStatus")
+        notes = payload.get("siteSuitabilityNotes", "")
+        quantity = payload.get("provisionalQuantity")
+        corridor_id = payload.get("corridorId")
+
+        if not isinstance(species, str) or not species.strip() or len(species.strip()) > 120:
+            return jsonify({"status": "error", "message": "species is required and must be 120 characters or fewer"}), 400
+        if not isinstance(plan_status, str) or not plan_status.strip() or len(plan_status.strip()) > 40:
+            return jsonify({"status": "error", "message": "planStatus is required and must be 40 characters or fewer"}), 400
+        if not isinstance(notes, str) or len(notes) > 2000:
+            return jsonify({"status": "error", "message": "siteSuitabilityNotes must be 2000 characters or fewer"}), 400
+        if quantity is not None and (
+            isinstance(quantity, bool) or not isinstance(quantity, int) or quantity < 0
+        ):
+            return jsonify({"status": "error", "message": "provisionalQuantity must be a non-negative integer"}), 400
+        if corridor_id is not None and (
+            not isinstance(corridor_id, str) or len(corridor_id) > 160
+        ):
+            return jsonify({"status": "error", "message": "corridorId must be a string"}), 400
+
+        plan = {
+            "species": species.strip(),
+            "provisionalQuantity": quantity,
+            "siteSuitabilityNotes": notes.strip(),
+            "planStatus": plan_status.strip(),
+            "corridorId": corridor_id.strip() if isinstance(corridor_id, str) else None,
+            "sourceType": "preliminary_plantation_plan",
+            "createdAt": int(datetime.now(timezone.utc).timestamp() * 1000),
+            "reviewerUid": identity.get("uid"),
+            "reviewerRole": identity.get("role", "admin") if identity.get("admin") is True else identity.get("role"),
+        }
+        plan_ref = plans_ref.push()
+        plan_ref.set(plan)
+        return jsonify({"status": "success", "plan": {"id": plan_ref.key, **plan}}), 201
+    except Exception as error:
+        print(f"Plantation plan operation failed: {type(error).__name__}")
+        return jsonify({"status": "error", "message": "Plantation plan operation failed"}), 503
 
 
 # --- Source Detection Endpoints (Now Dynamic) ---
@@ -1660,5 +1863,3 @@ if __name__ == '__main__':
     from config import PORT, HOST, DEBUG
     print(f"Starting Team-X project on http://{HOST}:{PORT}")
     app.run(debug=DEBUG, host=HOST, port=PORT, threaded=True)
-
-

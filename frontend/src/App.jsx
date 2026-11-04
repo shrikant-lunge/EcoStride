@@ -27,6 +27,7 @@ import EcoDrives from './pages/EcoDrives';
 import EcoDriveDetails from './pages/EcoDriveDetails';
 import OrganizerDashboard from './pages/OrganizerDashboard';
 import CreateEcoDrive from './pages/CreateEcoDrive';
+import GreenImpact from './pages/GreenImpact';
 
 
 function App() {
@@ -53,6 +54,7 @@ function App() {
             <Route path="routing" element={<Routing />} />
             <Route path="policy" element={<Policy />} />
             <Route path="safe-zones" element={<SafeZones />} />
+            <Route path="green-impact" element={<GreenImpact />} />
             <Route path="health-advisory" element={<HealthAdvisory />} />
             <Route path="compare" element={<Compare />} />
             
