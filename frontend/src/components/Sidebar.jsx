@@ -94,7 +94,7 @@ const Sidebar = () => {
   };
 
   const exploreItems = NAV_ITEMS.filter(({ to }) => ["/dashboard/forecast", "/dashboard/policy", "/dashboard/safe-zones", "/dashboard/health-advisory"].includes(to));
-  const moreItems = NAV_ITEMS.filter(({ to }) => ["/dashboard/compare", "/dashboard/community", "/dashboard/alerts"].includes(to));
+  const moreItems = NAV_ITEMS.filter(({ to }) => ["/dashboard/compare", "/dashboard/green-impact", "/dashboard/community", "/dashboard/alerts"].includes(to));
   const isRouteActive = (to) => routerLocation.pathname === to || routerLocation.pathname.startsWith(`${to}/`);
   const isExploreActive = exploreItems.some(({ to }) => isRouteActive(to));
   const isMoreActive = moreItems.some(({ to }) => isRouteActive(to));
