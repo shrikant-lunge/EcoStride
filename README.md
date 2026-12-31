@@ -2,6 +2,9 @@
 
 > **EcoStride** is a real-time Air Quality Index (AQI) monitoring, forecasting, and eco-friendly routing platform. It helps citizens, health professionals, and policy makers understand air pollution, plan safe routes, and simulate the impact of environmental policies — across any city in India and globally.
 
+🌐 Live Demo
+
+🚀 Explore EcoStride: https://map-aqi.vercel.app/
 ---
 
 ## Table of Contents
